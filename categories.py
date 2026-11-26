@@ -2,7 +2,7 @@ import datetime
 
 import discord
 
-from utils import MONTHS_ABBR, SilentError, CHANNEL_SORT_DAYS_THRESHOLD
+from utils import MONTHS_ABBR, SilentError, CHANNEL_SORT_DAYS_THRESHOLD_MIN
 
 
 class CategoryError(Exception):
@@ -58,7 +58,7 @@ class EventCategory(BaseCategory):
             channel_date = datetime.date(today.year, month, day)
 
             # if the date has already passed (within the threshold), assume it's next year
-            if channel_date + datetime.timedelta(days=CHANNEL_SORT_DAYS_THRESHOLD) < today:
+            if channel_date + datetime.timedelta(days=CHANNEL_SORT_DAYS_THRESHOLD_MIN) < today:
                 year_offset = 1
             else:
                 year_offset = 0

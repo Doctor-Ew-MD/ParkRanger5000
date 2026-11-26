@@ -10,7 +10,7 @@ from ParkRanger5000.tasks.tasks import Task
 from ParkRanger5000.categories import EventCategory
 from ParkRanger5000.channels import safe_fetch_channels
 from ParkRanger5000.utils import PAST_EVENTS_CATEGORY_NAME, GUILD_ID, EVENTS_CATEGORY_NAME, STATIC_TOKEN, \
-    EVENTS_CHANNEL_NAME, CHANNEL_SORT_DAYS_THRESHOLD
+    EVENTS_CHANNEL_NAME, CHANNEL_SORT_DAYS_THRESHOLD_MAX, CHANNEL_SORT_DAYS_THRESHOLD_MIN
 
 task = Task()
 
@@ -21,32 +21,32 @@ async def update_past_events_task(guild):
     """
     Scan the Event Category for channels whose date has past, and move them
     into the Past Events category, then sort.
+
+    We only move channels whose dates are within a window of 2-14 days ago.
+    Since we don't evaluate the year (it's not typically provided in channel
+    names) this prevents the previous behavior of moving January events in December.
     """
     all_channels = await safe_fetch_channels(guild)
     event_category = [c for c in all_channels if c.name == EVENTS_CATEGORY_NAME][0]
     event_channels = [c for c in all_channels if c.category_id == event_category.id]
     past_event_category = [c for c in all_channels if c.name == PAST_EVENTS_CATEGORY_NAME][0]
 
+    today = date.today()
+
     for channel in event_channels:
         if channel.name == EVENTS_CHANNEL_NAME:
-            continue  # ignore channel, it should not be moved
+            continue
         channel_date = channel.name.split("-")[:3]
-        channel_date[0] = channel_date[0][0:3]  # avoid errors with %b formatting for June, July, Sept.
+        month = channel_date[0][:3]  # avoid %b errors for June, July, Sept.
 
-        try:
-            # Check if this is a ranged date so that we use the latest date possible in the event name
-            if int(channel_date[2]) and len(channel_date[2]) <= 2:  # accounts for years in index 2
-                date_index = 2
-            else:
-                date_index = 1
-        except ValueError:
-            date_index = 1
+        # Use the latest date in a ranged event name (e.g. dec-5-7)
+        date_index = 2 if channel_date[2].isdigit() and len(channel_date[2]) <= 2 else 1
 
-        current_year = date.today().year
-        parsed = datetime.strptime(f"{channel_date[0]}-{channel_date[date_index]}-{current_year}", "%b-%d-%Y")
-        event_date = parsed.replace(year=date.today().year).date()
+        event_date = datetime.strptime(
+            f"{month}-{channel_date[date_index]}-{today.year}", "%b-%d-%Y"
+        ).date()
 
-        if event_date + timedelta(days=CHANNEL_SORT_DAYS_THRESHOLD) < date.today():
+        if today - timedelta(days=CHANNEL_SORT_DAYS_THRESHOLD_MAX) <= event_date + timedelta(days=CHANNEL_SORT_DAYS_THRESHOLD_MIN) <= today:
             await channel.move(beginning=True, category=past_event_category)
 
     # Re-fetch updated Past Events category
